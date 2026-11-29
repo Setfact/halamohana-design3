@@ -26,7 +26,7 @@ export const GallerySection: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxItem]);
 
-  const categories = ['All', ...Array.from(new Set(visibleItems.map((g) => g.category)))];
+  const categories = ['All', ...Array.from(new Set(visibleItems.map((g) => g.category))).filter((category) => category.trim().toLowerCase() !== 'kawasan terpadu')];
 
   const filteredGallery =
     activeCategory === 'All'

@@ -23,7 +23,7 @@ const initialGeneralConfig: GeneralConfig = {
   status: 'active',
   logo: '/images/logo/logo.png',
   logo_dark: '/images/logo/logo-dark-bg.png',
-  footer_logo: '/images/logo/footerlogo.jpg',
+  footer_logo: '/images/group-logos/mahadasha.webp',
   copyright: 'Copyright © 2026 PT Halla Mohana. Member of MahaDasha (TMT Group). All rights reserved.',
   check_ip_login: false,
   allowed_ips: ['127.0.0.1', '::1', '192.168.1.100'],
@@ -1038,6 +1038,9 @@ export const CMSDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return {
       ...initialGeneralConfig,
       ...stored,
+      footer_logo: stored.footer_logo === '/images/logo/footerlogo.jpg'
+        ? initialGeneralConfig.footer_logo
+        : stored.footer_logo,
       logo: '/images/logo/logo.png',
       logo_dark: '/images/logo/logo-dark-bg.png',
     };

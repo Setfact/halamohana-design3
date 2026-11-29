@@ -57,8 +57,8 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({ onNavigate }) => {
                 <div className="flex h-9 w-auto items-center rounded border border-stone-800 bg-white/95 p-1 shadow-2xs">
                   <img
                     src={generalConfig.footer_logo}
-                    alt="Member of MahaDasha - TMT Group"
-                    className="h-6 w-auto object-contain"
+                    alt="MahaDasha"
+                    className="h-6 w-20 object-contain"
                   />
                 </div>
               )}

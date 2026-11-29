@@ -43,7 +43,9 @@ function AppContent() {
   const getInitialPath = (): string => {
     const hash = window.location.hash;
     const path = window.location.pathname;
-    return normalizePath(hash && hash.length > 1 ? hash : path);
+    // Section anchors belong to the current page; legacy route hashes still work.
+    const isRouteHash = hash.length > 1 && (normalizePath(hash) !== '/' || path === '/');
+    return normalizePath(isRouteHash ? hash : path);
   };
 
   const [currentPath, setCurrentPath] = useState<string>(getInitialPath);
@@ -65,7 +67,9 @@ function AppContent() {
   // Listen to popstate (browser back/forward button)
   useEffect(() => {
     const handlePopState = () => {
-      setCurrentPath(getInitialPath());
+      const nextPath = getInitialPath();
+      if (nextPath === currentPath) return;
+      setCurrentPath(nextPath);
       window.scrollTo({ top: 0, behavior: 'instant' });
     };
 
@@ -75,7 +79,7 @@ function AppContent() {
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('hashchange', handlePopState);
     };
-  }, []);
+  }, [currentPath]);
 
   // Update document title per page
   useEffect(() => {

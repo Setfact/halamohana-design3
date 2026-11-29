@@ -138,7 +138,6 @@ export const NewsSection: React.FC<NewsSectionProps> = ({ onNavigate }) => {
                   <span className="text-xs font-semibold text-[#8B1E24] group-hover:underline inline-flex items-center gap-1.5">
                     Baca Selengkapnya <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                   </span>
-                  <span className="text-[11px] font-mono text-neutral-400">/{item.url}</span>
                 </div>
               </motion.article>
             </ArchitecturalStaggerItem>
