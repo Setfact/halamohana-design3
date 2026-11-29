@@ -252,10 +252,10 @@ export const CareerApplyModal: React.FC<CareerApplyModalProps> = ({ career, onCl
               Tautan LinkedIn / Portofolio (Opsional)
             </label>
             <input
-              type="url"
+              type="text"
               value={portfolioUrl}
               onChange={(e) => setPortfolioUrl(e.target.value)}
-              placeholder="https://linkedin.com/in/..."
+              placeholder="https://linkedin.com/in/... (opsional)"
               className="w-full rounded-md border border-[#E5E5E5] px-3.5 py-2.5 text-sm focus:border-[#8B1E24] focus:outline-hidden"
             />
           </div>

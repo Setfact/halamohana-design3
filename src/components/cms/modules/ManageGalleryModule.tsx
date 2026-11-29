@@ -341,16 +341,18 @@ export const ManageGalleryModule: React.FC = () => {
                   </Button>
                 </div>
                 <input
-                  type="url"
-                  placeholder="Atau tempel URL gambar langsung..."
+                  type="text"
+                  placeholder="Atau tempel path / URL gambar (contoh: /images/New-Asset/...)..."
                   value={formData.thumbnail}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const normalized = raw.trim().startsWith('images/') ? '/' + raw.trim() : raw;
                     setFormData({
                       ...formData,
-                      thumbnail: e.target.value,
-                      imageUrl: e.target.value,
-                    })
-                  }
+                      thumbnail: normalized,
+                      imageUrl: normalized,
+                    });
+                  }}
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs focus:border-[#7A152E] focus:outline-hidden"
                 />
               </div>

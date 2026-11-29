@@ -379,10 +379,14 @@ export const NewsModule: React.FC = () => {
                   </Button>
                 </div>
                 <input
-                  type="url"
-                  placeholder="Atau masukkan URL gambar..."
+                  type="text"
+                  placeholder="Atau masukkan path / URL gambar (contoh: /images/News/...)..."
                   value={formData.imageUrl}
-                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const normalized = raw.trim().startsWith('images/') ? '/' + raw.trim() : raw;
+                    setFormData({ ...formData, imageUrl: normalized });
+                  }}
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs focus:border-[#7A152E] focus:outline-hidden"
                 />
               </div>

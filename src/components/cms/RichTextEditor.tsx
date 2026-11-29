@@ -466,7 +466,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             <div className="mt-4">
               <label className="block text-xs font-semibold text-slate-700">URL Video</label>
               <input
-                type="url"
+                type="text"
                 placeholder="https://www.youtube.com/watch?v=..."
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
