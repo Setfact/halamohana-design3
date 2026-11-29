@@ -1,4 +1,6 @@
 import React, { useState, useRef } from 'react';
+import { useCMSData } from '@/context/CMSDataContext';
+import { validateImageFile } from '@/lib/fileValidation';
 import {
   Bold,
   Italic,
@@ -21,7 +23,9 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  FileUp,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 
 interface RichTextEditorProps {
@@ -37,6 +41,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   placeholder = 'Tuliskan deskripsi lengkap di sini...',
   minHeight = '320px',
 }) => {
+  const { uploadImageFile } = useCMSData();
   const [isPreview, setIsPreview] = useState(false);
   const [showTableModal, setShowTableModal] = useState(false);
   const [showVideoModal, setShowVideoModal] = useState(false);
@@ -50,8 +55,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const [videoUrl, setVideoUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [imageCaption, setImageCaption] = useState('');
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageFileInputRef = useRef<HTMLInputElement>(null);
 
   const insertTextAtCursor = (before: string, after: string = '') => {
     const textarea = textareaRef.current;
@@ -187,6 +194,33 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     setImageUrl('');
     setImageCaption('');
     setShowImageModal(false);
+  };
+
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      toast.error(validation.error || 'Berkas foto tidak valid.');
+      if (imageFileInputRef.current) imageFileInputRef.current.value = '';
+      return;
+    }
+
+    setIsUploadingImage(true);
+    try {
+      const res = await uploadImageFile(file, '/images/News');
+      setImageUrl(res.url);
+      if (!imageCaption) {
+        setImageCaption(file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '));
+      }
+      toast.success(`Foto "${file.name}" berhasil diupload!`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengupload gambar.');
+    } finally {
+      setIsUploadingImage(false);
+      if (imageFileInputRef.current) imageFileInputRef.current.value = '';
+    }
   };
 
   return (
@@ -457,16 +491,49 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <h4 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <ImageIcon className="h-5 w-5 text-[#75B36A]" />
+              <ImageIcon className="h-5 w-5 text-[#7A152E]" />
               Sisipkan Gambar ke Artikel
             </h4>
             <p className="mt-1 text-sm text-slate-500">
-              Masukkan URL gambar langsung atau pilih dari internet/media library.
+              Pilih foto langsung dari komputer atau masukkan link / path gambar.
             </p>
 
             <div className="mt-4 space-y-3">
+              <input
+                ref={imageFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+                className="hidden"
+                onChange={handleImageFileChange}
+              />
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-center">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={<FileUp className="h-3.5 w-3.5" />}
+                  onClick={() => imageFileInputRef.current?.click()}
+                  disabled={isUploadingImage}
+                >
+                  {isUploadingImage ? 'Mengupload...' : 'Pilih Foto dari Komputer'}
+                </Button>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Mendukung JPG, PNG, WEBP, SVG maksimal 5 MB
+                </p>
+              </div>
+
+              {imageUrl && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-center">
+                  <img
+                    src={imageUrl}
+                    alt="Preview"
+                    className="mx-auto max-h-36 rounded object-cover shadow-xs"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-semibold text-slate-700">URL Gambar</label>
+                <label className="block text-xs font-semibold text-slate-700">URL / Path Gambar</label>
                 <input
                   type="text"
                   placeholder="/images/New-Asset/Hotel/Lobby.png"
@@ -475,6 +542,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#7A152E] focus:outline-hidden"
                 />
               </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700">Keterangan Gambar (Caption)</label>
                 <input

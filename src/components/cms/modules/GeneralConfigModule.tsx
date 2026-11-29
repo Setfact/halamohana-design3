@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useCMSData } from '@/context/CMSDataContext';
 import { Button } from '@/components/ui/Button';
 import { ImagePickerModal } from '@/components/cms/ImagePickerModal';
+import { validateImageFile } from '@/lib/fileValidation';
 import {
   Settings,
   Shield,
@@ -11,11 +12,15 @@ import {
   RotateCcw,
   Upload,
   CheckCircle,
+  FileUp,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 export const GeneralConfigModule: React.FC = () => {
-  const { generalConfig, updateGeneralConfig, resetAllDataToDefault } = useCMSData();
+  const { generalConfig, updateGeneralConfig, resetAllDataToDefault, uploadImageFile } = useCMSData();
 
+  const headerLogoInputRef = useRef<HTMLInputElement>(null);
+  const footerLogoInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState(generalConfig);
   const [isLogoModalOpen, setIsLogoModalOpen] = useState(false);
   const [isFooterLogoModalOpen, setIsFooterLogoModalOpen] = useState(false);
@@ -41,7 +46,52 @@ export const GeneralConfigModule: React.FC = () => {
     e.preventDefault();
     updateGeneralConfig(formData);
     setIsSaved(true);
+    toast.success('Konfigurasi umum berhasil disimpan!');
     setTimeout(() => setIsSaved(false), 3000);
+  };
+
+  const handleHeaderLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      toast.error(validation.error || 'Berkas logo tidak valid.');
+      if (headerLogoInputRef.current) headerLogoInputRef.current.value = '';
+      return;
+    }
+
+    try {
+      const res = await uploadImageFile(file, '/images/logo');
+      handleChange('logo', res.url);
+      toast.success('Logo Header berhasil diperbarui!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengupload logo header.');
+    } finally {
+      if (headerLogoInputRef.current) headerLogoInputRef.current.value = '';
+    }
+  };
+
+  const handleFooterLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      toast.error(validation.error || 'Berkas logo tidak valid.');
+      if (footerLogoInputRef.current) footerLogoInputRef.current.value = '';
+      return;
+    }
+
+    try {
+      const res = await uploadImageFile(file, '/images/logo');
+      handleChange('footer_logo', res.url);
+      toast.success('Logo Footer berhasil diperbarui!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengupload logo footer.');
+    } finally {
+      if (footerLogoInputRef.current) footerLogoInputRef.current.value = '';
+    }
   };
 
   return (
@@ -157,16 +207,34 @@ export const GeneralConfigModule: React.FC = () => {
                     className="max-h-full max-w-full object-contain"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    icon={<Upload className="h-3.5 w-3.5 text-[#7A152E]" />}
-                    onClick={() => setIsLogoModalOpen(true)}
-                  >
-                    Ubah Logo Header
-                  </Button>
+                <div className="space-y-2">
+                  <input
+                    ref={headerLogoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+                    className="hidden"
+                    onChange={handleHeaderLogoFile}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      icon={<FileUp className="h-3.5 w-3.5" />}
+                      onClick={() => headerLogoInputRef.current?.click()}
+                    >
+                      Upload File Logo
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      icon={<Upload className="h-3.5 w-3.5 text-[#7A152E]" />}
+                      onClick={() => setIsLogoModalOpen(true)}
+                    >
+                      Pilih dari Library
+                    </Button>
+                  </div>
                   <p className="text-[11px] text-slate-400">Rekomendasi format PNG transparan atau SVG (tinggi ~50px).</p>
                 </div>
               </div>
@@ -185,16 +253,34 @@ export const GeneralConfigModule: React.FC = () => {
                     className="max-h-full max-w-full object-contain"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    icon={<Upload className="h-3.5 w-3.5 text-[#75B36A]" />}
-                    onClick={() => setIsFooterLogoModalOpen(true)}
-                  >
-                    Ubah Logo Footer
-                  </Button>
+                <div className="space-y-2">
+                  <input
+                    ref={footerLogoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+                    className="hidden"
+                    onChange={handleFooterLogoFile}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      icon={<FileUp className="h-3.5 w-3.5" />}
+                      onClick={() => footerLogoInputRef.current?.click()}
+                    >
+                      Upload File Logo
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      icon={<Upload className="h-3.5 w-3.5 text-[#75B36A]" />}
+                      onClick={() => setIsFooterLogoModalOpen(true)}
+                    >
+                      Pilih dari Library
+                    </Button>
+                  </div>
                   <p className="text-[11px] text-slate-400">Digunakan pada section brand footer bersama kredensial TMT.</p>
                 </div>
               </div>

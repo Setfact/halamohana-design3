@@ -80,3 +80,90 @@ export async function deleteUploadedFileBlob(key: string): Promise<void> {
     }
   });
 }
+
+/**
+ * Converts an image file to an optimized, persistent base64 Data URL.
+ * Automatically downscales large camera photos (e.g. 4000px down to 1600px max)
+ * to keep memory light and avoid localStorage quota limits, while maintaining high fidelity.
+ * SVG files are preserved as clean SVG Data URLs.
+ */
+export function fileToOptimizedDataUrl(
+  file: File,
+  maxDim = 1600,
+  quality = 0.88
+): Promise<{ dataUrl: string; dimensions: string }> {
+  return new Promise((resolve, reject) => {
+    // If SVG, read directly as Data URL
+    if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        resolve({
+          dataUrl: reader.result as string,
+          dimensions: 'Vector / SVG',
+        });
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const rawDataUrl = e.target?.result as string;
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        const originalDim = `${width}x${height}`;
+
+        // If dimensions fit within bounds and size is small (< 300 KB), keep original
+        if (width <= maxDim && height <= maxDim && file.size < 300 * 1024) {
+          resolve({ dataUrl: rawDataUrl, dimensions: originalDim });
+          return;
+        }
+
+        // Downscale while maintaining aspect ratio
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve({ dataUrl: rawDataUrl, dimensions: originalDim });
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Use PNG if original is PNG and has transparency, otherwise JPEG for compression
+          const isPng = file.type === 'image/png' || file.name.toLowerCase().endsWith('.png');
+          const outputMime = isPng ? 'image/png' : 'image/jpeg';
+          const optimized = canvas.toDataURL(outputMime, quality);
+          resolve({
+            dataUrl: optimized,
+            dimensions: `${width}x${height}`,
+          });
+        } catch {
+          resolve({ dataUrl: rawDataUrl, dimensions: originalDim });
+        }
+      };
+      img.onerror = () => {
+        resolve({
+          dataUrl: rawDataUrl,
+          dimensions: 'Unknown',
+        });
+      };
+      img.src = rawDataUrl;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}

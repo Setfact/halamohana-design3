@@ -65,18 +65,26 @@ export async function validatePdfFile(file: File): Promise<FileValidationResult>
 }
 
 /**
- * Validates an image file (PNG, JPG, WEBP) up to 5 MB for CMS uploads.
+ * Validates an image file (PNG, JPG, WEBP, SVG, GIF, AVIF) up to 5 MB for CMS uploads.
  */
 export function validateImageFile(file: File): FileValidationResult {
-  const allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
-  const allowedExts = ['.png', '.jpg', '.jpeg', '.webp'];
+  const allowedMimes = [
+    'image/png',
+    'image/jpeg',
+    'image/jpg',
+    'image/webp',
+    'image/svg+xml',
+    'image/gif',
+    'image/avif',
+  ];
+  const allowedExts = ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif', '.avif'];
   const lowerName = file.name.toLowerCase();
   const hasValidExt = allowedExts.some((ext) => lowerName.endsWith(ext));
 
   if (!hasValidExt || (file.type && !allowedMimes.includes(file.type))) {
     return {
       valid: false,
-      error: 'Format gambar harus PNG, JPG/JPEG, atau WEBP.',
+      error: 'Format gambar harus PNG, JPG/JPEG, WEBP, SVG, atau GIF.',
     };
   }
 

@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useCMSData } from '@/context/CMSDataContext';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { ImagePickerModal } from '@/components/cms/ImagePickerModal';
+import { validateImageFile } from '@/lib/fileValidation';
 import {
   Sliders,
   Plus,
@@ -15,7 +16,9 @@ import {
   ArrowUp,
   ArrowDown,
   ExternalLink,
+  FileUp,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import type { BannerItem } from '@/types';
 
 export const BannerModule: React.FC = () => {
@@ -25,11 +28,14 @@ export const BannerModule: React.FC = () => {
     updateBanner,
     deleteBanner,
     toggleBannerVisibility,
+    uploadImageFile,
   } = useCMSData();
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [isImagePickerOpen, setIsImagePickerOpen] = useState(false);
+  const [isUploadingDirect, setIsUploadingDirect] = useState(false);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -73,10 +79,39 @@ export const BannerModule: React.FC = () => {
     e.preventDefault();
     if (editingBannerId) {
       updateBanner(editingBannerId, formData);
+      toast.success('Hero Banner berhasil diperbarui.');
     } else {
       addBanner(formData);
+      toast.success('Hero Banner baru berhasil diterbitkan.');
     }
     setIsModalOpen(false);
+  };
+
+  const handleDirectFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      toast.error(validation.error || 'Berkas gambar tidak valid.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    setIsUploadingDirect(true);
+    try {
+      const res = await uploadImageFile(file, '/images/New-Asset/Hotel');
+      setFormData((prev) => ({
+        ...prev,
+        imageUrl: res.url,
+      }));
+      toast.success(`Foto banner "${file.name}" berhasil diupload!`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengupload gambar banner.');
+    } finally {
+      setIsUploadingDirect(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   return (
@@ -262,23 +297,42 @@ export const BannerModule: React.FC = () => {
                 <img
                   src={formData.imageUrl}
                   alt="Preview"
-                  className="h-20 w-36 rounded-lg object-cover shadow-xs border border-slate-200"
+                  className="h-20 w-36 rounded-lg object-cover shadow-xs border border-slate-200 shrink-0"
                 />
               ) : (
-                <div className="flex h-20 w-36 items-center justify-center rounded-lg bg-slate-200 text-xs text-slate-500">
+                <div className="flex h-20 w-36 items-center justify-center rounded-lg bg-slate-200 text-xs text-slate-500 shrink-0">
                   Belum ada gambar
                 </div>
               )}
-              <div className="space-y-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  icon={<Upload className="h-3.5 w-3.5 text-[#7A152E]" />}
-                  onClick={() => setIsImagePickerOpen(true)}
-                >
-                  Pilih dari Media Library
-                </Button>
+              <div className="flex-1 space-y-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/avif"
+                  className="hidden"
+                  onChange={handleDirectFileChange}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<FileUp className="h-3.5 w-3.5" />}
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingDirect}
+                  >
+                    {isUploadingDirect ? 'Mengupload...' : 'Upload dari Komputer'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    icon={<Upload className="h-3.5 w-3.5 text-[#7A152E]" />}
+                    onClick={() => setIsImagePickerOpen(true)}
+                  >
+                    Pilih dari Library
+                  </Button>
+                </div>
                 <input
                   type="text"
                   placeholder="Atau tempel path / URL gambar..."

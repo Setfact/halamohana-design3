@@ -1,5 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { saveUploadedFileBlob, deleteUploadedFileBlob } from '@/lib/fileStorage';
+import {
+  saveUploadedFileBlob,
+  getUploadedFileBlob,
+  deleteUploadedFileBlob,
+  fileToOptimizedDataUrl,
+} from '@/lib/fileStorage';
 import type {
   GeneralConfig,
   UserProfile,
@@ -1005,6 +1010,7 @@ interface CMSDataContextType {
   // Media files
   mediaFiles: MediaFile[];
   addMediaFile: (file: Omit<MediaFile, 'id' | 'uploadedAt' | 'uploadedBy'>, rawFile?: File) => Promise<void>;
+  uploadImageFile: (file: File, directory?: string) => Promise<{ url: string; name: string; id: string }>;
   deleteMediaFile: (id: string) => void;
   // Utility reset
   resetAllDataToDefault: () => void;
@@ -1142,6 +1148,36 @@ export const CMSDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => setStoredItem('career_apps', careerApplications), [careerApplications]);
   useEffect(() => setStoredItem('contact_inquiries', contactInquiries), [contactInquiries]);
   useEffect(() => setStoredItem('media_files', mediaFiles), [mediaFiles]);
+
+  // Rehydrate any stale or expired blob: URLs from IndexedDB on initial mount
+  useEffect(() => {
+    let isMounted = true;
+    const rehydrateBlobs = async () => {
+      try {
+        const updated = await Promise.all(
+          mediaFiles.map(async (item) => {
+            if (item.url && item.url.startsWith('blob:')) {
+              const blob = await getUploadedFileBlob('media-' + item.id);
+              if (blob) {
+                return { ...item, url: URL.createObjectURL(blob) };
+              }
+            }
+            return item;
+          })
+        );
+        const hasChanges = updated.some((item, idx) => item.url !== mediaFiles[idx]?.url);
+        if (isMounted && hasChanges) {
+          setMediaFiles(updated);
+        }
+      } catch (err) {
+        console.warn('Rehydration of media blobs skipped:', err);
+      }
+    };
+    void rehydrateBlobs();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const addActivityLog = (action: string, target: string) => {
     const newLog: UserActivityLog = {
@@ -1600,19 +1636,67 @@ export const CMSDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   ) => {
     const fileId = 'med-' + Date.now();
     let finalUrl = fileData.url;
+    let finalDimensions = fileData.dimensions || '1920x1080';
+
     if (rawFile) {
       await saveUploadedFileBlob('media-' + fileId, rawFile);
-      finalUrl = URL.createObjectURL(rawFile);
+      if (fileData.type === 'image' || rawFile.type.startsWith('image/')) {
+        try {
+          const opt = await fileToOptimizedDataUrl(rawFile);
+          finalUrl = opt.dataUrl;
+          finalDimensions = opt.dimensions;
+        } catch {
+          finalUrl = URL.createObjectURL(rawFile);
+        }
+      } else {
+        finalUrl = URL.createObjectURL(rawFile);
+      }
     }
     const newFile: MediaFile = {
       ...fileData,
       id: fileId,
       url: finalUrl,
+      dimensions: finalDimensions,
       uploadedAt: new Date().toISOString().split('T')[0],
       uploadedBy: currentUser.name,
     };
     setMediaFiles((prev) => [newFile, ...prev]);
     addActivityLog('UPLOAD_MEDIA', 'Uploaded media file: ' + newFile.name);
+  };
+
+  /**
+   * Helper function for direct 1-click image uploads across all CMS modules
+   * (Gallery, Banner, Project, News, Logo, etc.). Automatically optimizes image,
+   * saves raw copy to IndexedDB, registers to Media Library, and returns persistent Data URL.
+   */
+  const uploadImageFile = async (
+    file: File,
+    directory = '/images/New-Asset/Hotel'
+  ): Promise<{ url: string; name: string; id: string }> => {
+    const fileId = 'med-' + Date.now();
+    await saveUploadedFileBlob('media-' + fileId, file);
+    const opt = await fileToOptimizedDataUrl(file);
+
+    const formattedSize =
+      file.size < 1024 * 1024
+        ? `${(file.size / 1024).toFixed(1)} KB`
+        : `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+
+    const newFile: MediaFile = {
+      id: fileId,
+      name: file.name,
+      url: opt.dataUrl,
+      type: 'image',
+      directory,
+      size: formattedSize,
+      dimensions: opt.dimensions,
+      uploadedAt: new Date().toISOString().split('T')[0],
+      uploadedBy: currentUser.name,
+    };
+
+    setMediaFiles((prev) => [newFile, ...prev]);
+    addActivityLog('UPLOAD_MEDIA', 'Uploaded photo: ' + file.name);
+    return { url: opt.dataUrl, name: file.name, id: fileId };
   };
 
   const deleteMediaFile = (id: string) => {
@@ -1703,6 +1787,7 @@ export const CMSDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         updateCareerApplicationStatus,
         mediaFiles,
         addMediaFile,
+        uploadImageFile,
         deleteMediaFile,
         resetAllDataToDefault,
       }}
